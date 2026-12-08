@@ -89,9 +89,22 @@ resource "aws_lambda_permission" "allow_eventbridge_to_invoke_lambda" {
 }
 
 
-#tfsec:ignore:aws-dynamodb-table-customer-key
+resource "aws_kms_key" "ami_monitoring" {
+  description             = "Encrypts the AmiShare DynamoDB table and the account email SSM parameters"
+  enable_key_rotation     = true
+  deletion_window_in_days = var.kms_key_deletion_window_in_days
+  policy                  = data.aws_iam_policy_document.ami_monitoring_kms_key_policy.json
+  tags = {
+    Environment = "development"
+  }
+}
+
+resource "aws_kms_alias" "ami_monitoring" {
+  name          = "alias/cross-account-ami-monitoring-${local.creation_region}"
+  target_key_id = aws_kms_key.ami_monitoring.key_id
+}
+
 resource "aws_dynamodb_table" "ami_share_dynamodb_table" {
-  #checkov:skip=CKV_AWS_119:Amazon dynamodb table encrypted using AWS managed CMK
   name         = "AmiShare"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "image_id"
@@ -107,7 +120,8 @@ resource "aws_dynamodb_table" "ami_share_dynamodb_table" {
     type = "S"
   }
   server_side_encryption {
-    enabled = true
+    enabled     = true
+    kms_key_arn = aws_kms_key.ami_monitoring.arn
   }
   point_in_time_recovery {
     enabled = true
@@ -121,6 +135,9 @@ resource "aws_iam_policy" "dynamodb_external_policy" {
   name   = "DynamoDb_External_policy-${local.creation_account_id}-${local.creation_region}"
   path   = "/"
   policy = data.aws_iam_policy_document.external_dynamodb_access_policy_document.json
+}
+
+resource "random_uuid" "external_id" {
 }
 
 resource "aws_iam_role" "external_ddb_role" {
@@ -140,6 +157,7 @@ resource "aws_ssm_parameter" "emails" {
   name        = "${var.ssm_prefix}/${each.value.account}"
   description = "Email ID of AWS Account owner"
   type        = "SecureString"
+  key_id      = aws_kms_key.ami_monitoring.arn
   value       = each.value.email
 }
 

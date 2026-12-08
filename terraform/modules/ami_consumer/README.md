@@ -1,3 +1,4 @@
+<!-- BEGIN_TF_DOCS -->
 ## Requirements
 
 | Name | Version |
@@ -27,6 +28,8 @@ No modules.
 | [aws_iam_role.ami_usage_lambda_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role) | resource |
 | [aws_iam_role_policy.ami_usage_lambda_role_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy) | resource |
 | [aws_iam_role_policy_attachment.ami_usage_role_policy_attachment](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/iam_role_policy_attachment) | resource |
+| [aws_kms_alias.mapping_table](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_alias) | resource |
+| [aws_kms_key.mapping_table](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/kms_key) | resource |
 | [aws_lambda_function.ami_usage_lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
 | [aws_lambda_function.creator_ami_usage_lambda](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_function) | resource |
 | [aws_lambda_permission.allow_eventbridge_to_invoke_lambda_usage](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/lambda_permission) | resource |
@@ -36,6 +39,7 @@ No modules.
 | [aws_caller_identity.consumer_account](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/caller_identity) | data source |
 | [aws_iam_policy_document.ami_usage_assume_role](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_iam_policy_document.ami_usage_lambda_policy_document](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
+| [aws_iam_policy_document.mapping_table_kms_key_policy](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/iam_policy_document) | data source |
 | [aws_region.consumer_account](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/data-sources/region) | data source |
 
 ## Inputs
@@ -44,12 +48,15 @@ No modules.
 |------|-------------|------|---------|:--------:|
 | <a name="input_ami_creator_account"></a> [ami\_creator\_account](#input\_ami\_creator\_account) | If AMI is getting consumed in the same AWS account as AMI creator account | `bool` | `false` | no |
 | <a name="input_ami_usage_function_name"></a> [ami\_usage\_function\_name](#input\_ami\_usage\_function\_name) | AWS Lambda function name of AMI register function | `string` | `"ami-usage-function"` | no |
-| <a name="input_configuration_inputs"></a> [configuration\_inputs](#input\_configuration\_inputs) | Configuration inputs required from AMI creator account | <pre>object({<br>    ami_share_ddb_table      = string<br>    external_assume_role_arn = string<br>  })</pre> | n/a | yes |
+| <a name="input_ami_usage_role_name_prefix"></a> [ami\_usage\_role\_name\_prefix](#input\_ami\_usage\_role\_name\_prefix) | Name prefix of the AMI usage Lambda execution role. The external DynamoDB role in the creator account trusts only roles with this prefix. | `string` | `"ami-usage-lambda-role"` | no |
+| <a name="input_configuration_inputs"></a> [configuration\_inputs](#input\_configuration\_inputs) | Configuration inputs required from AMI creator account | <pre>object({<br/>    ami_share_ddb_table      = string<br/>    external_assume_role_arn = string<br/>    external_id              = string<br/>  })</pre> | n/a | yes |
 | <a name="input_iam_policy_arn"></a> [iam\_policy\_arn](#input\_iam\_policy\_arn) | Additional IAM Policy to be attached to role | `list(string)` | `[]` | no |
+| <a name="input_kms_key_deletion_window_in_days"></a> [kms\_key\_deletion\_window\_in\_days](#input\_kms\_key\_deletion\_window\_in\_days) | Waiting period before the KMS key is deleted after it is scheduled for deletion | `number` | `30` | no |
 | <a name="input_lambda_memory_size"></a> [lambda\_memory\_size](#input\_lambda\_memory\_size) | AWS Lambda function memory size | `number` | `128` | no |
-| <a name="input_lambda_runtime"></a> [lambda\_runtime](#input\_lambda\_runtime) | AWS Lambda function execution runtime | `string` | `"python3.9"` | no |
+| <a name="input_lambda_runtime"></a> [lambda\_runtime](#input\_lambda\_runtime) | AWS Lambda function execution runtime | `string` | `"python3.13"` | no |
 | <a name="input_lambda_timeout"></a> [lambda\_timeout](#input\_lambda\_timeout) | AWS Lambda function execution timeout | `number` | `300` | no |
 
 ## Outputs
 
 No outputs.
+<!-- END_TF_DOCS -->

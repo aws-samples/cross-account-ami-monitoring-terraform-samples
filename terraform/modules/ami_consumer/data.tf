@@ -61,22 +61,27 @@ data "aws_iam_policy_document" "ami_usage_lambda_policy_document" {
     sid    = "dynamodb"
     effect = "Allow"
     actions = [
-      "dynamodb:BatchGetItem",
-      "dynamodb:UntagResource",
-      "dynamodb:PutItem",
-      "dynamodb:ListTables",
-      "dynamodb:DeleteItem",
-      "dynamodb:Scan",
-      "dynamodb:Query",
-      "dynamodb:UpdateItem",
-      "dynamodb:CreateTable",
-      "dynamodb:TagResource",
-      "dynamodb:DescribeTable",
       "dynamodb:GetItem",
-      "dynamodb:UpdateTable",
-      "dynamodb:GetRecords"
+      "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem"
     ]
-    resources = ["arn:aws:dynamodb:${local.consumer_region}:${local.consumer_account_id}:table/${aws_dynamodb_table.ami_mapping_table.id}"]
+    resources = [aws_dynamodb_table.ami_mapping_table.arn]
+  }
+  statement {
+    sid    = "kmsdynamodb"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:Encrypt",
+      "kms:GenerateDataKey",
+      "kms:DescribeKey"
+    ]
+    resources = [aws_kms_key.mapping_table.arn]
+    condition {
+      test     = "StringEquals"
+      variable = "kms:ViaService"
+      values   = ["dynamodb.${local.consumer_region}.amazonaws.com"]
+    }
   }
 }
 
@@ -92,5 +97,59 @@ data "aws_iam_policy_document" "ami_usage_assume_role" {
       identifiers = ["lambda.amazonaws.com"]
     }
     effect = "Allow"
+  }
+}
+
+
+data "aws_iam_policy_document" "mapping_table_kms_key_policy" {
+  # In a KMS key policy, "Resource": "*" refers only to the key that the policy is attached to.
+  #checkov:skip=CKV_AWS_109:Key policy resource "*" is scoped to this KMS key
+  #checkov:skip=CKV_AWS_111:Key policy resource "*" is scoped to this KMS key
+  #checkov:skip=CKV_AWS_356:Key policy resource "*" is scoped to this KMS key
+  statement {
+    sid    = "EnableIAMPolicies"
+    effect = "Allow"
+    # Explicit key administration and key usage actions (no wildcards). IAM
+    # policies in this account can grant these actions; the Lambda roles get
+    # only the usage actions that they need, scoped by kms:ViaService.
+    actions = [
+      "kms:CreateAlias",
+      "kms:CreateGrant",
+      "kms:DescribeKey",
+      "kms:EnableKey",
+      "kms:EnableKeyRotation",
+      "kms:ListAliases",
+      "kms:ListGrants",
+      "kms:ListKeyPolicies",
+      "kms:ListKeyRotations",
+      "kms:ListResourceTags",
+      "kms:ListRetirableGrants",
+      "kms:PutKeyPolicy",
+      "kms:UpdateAlias",
+      "kms:UpdateKeyDescription",
+      "kms:RevokeGrant",
+      "kms:RetireGrant",
+      "kms:DisableKey",
+      "kms:DisableKeyRotation",
+      "kms:GetKeyPolicy",
+      "kms:GetKeyRotationStatus",
+      "kms:DeleteAlias",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:ScheduleKeyDeletion",
+      "kms:CancelKeyDeletion",
+      "kms:RotateKeyOnDemand",
+      "kms:Encrypt",
+      "kms:Decrypt",
+      "kms:ReEncryptFrom",
+      "kms:ReEncryptTo",
+      "kms:GenerateDataKey",
+      "kms:GenerateDataKeyWithoutPlaintext"
+    ]
+    resources = ["*"]
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:aws:iam::${local.consumer_account_id}:root"]
+    }
   }
 }

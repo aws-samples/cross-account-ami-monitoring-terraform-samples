@@ -3,4 +3,5 @@ locals {
   consumer_region          = data.aws_region.consumer_account.id
   external_assume_role_arn = var.configuration_inputs["external_assume_role_arn"]
   ami_share_ddb_table      = var.configuration_inputs["ami_share_ddb_table"]
+  external_id              = var.configuration_inputs["external_id"]
 }
