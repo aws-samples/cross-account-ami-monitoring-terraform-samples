@@ -42,7 +42,7 @@ resource "aws_cloudwatch_event_target" "creator_ami_usage_event_target" {
 }
 
 resource "aws_iam_role" "ami_usage_lambda_role" {
-  name               = "ami-usage-lambda-role-${local.consumer_account_id}-${local.consumer_region}"
+  name               = "${var.ami_usage_role_name_prefix}-${local.consumer_account_id}-${local.consumer_region}"
   assume_role_policy = data.aws_iam_policy_document.ami_usage_assume_role.json
 }
 
@@ -80,6 +80,7 @@ resource "aws_lambda_function" "ami_usage_lambda" {
   environment {
     variables = {
       EXTERNAL_ROLE_ARN  = local.external_assume_role_arn
+      EXTERNAL_ID        = local.external_id
       AMI_TABLE_NAME     = local.ami_share_ddb_table
       MAPPING_TABLE_NAME = aws_dynamodb_table.ami_mapping_table.id
     }
@@ -108,6 +109,7 @@ resource "aws_lambda_function" "creator_ami_usage_lambda" {
   environment {
     variables = {
       EXTERNAL_ROLE_ARN  = local.external_assume_role_arn
+      EXTERNAL_ID        = local.external_id
       AMI_TABLE_NAME     = local.ami_share_ddb_table
       MAPPING_TABLE_NAME = aws_dynamodb_table.ami_mapping_table.id
     }
@@ -131,9 +133,22 @@ resource "aws_lambda_permission" "creator_allow_eventbridge_to_invoke_lambda_usa
   source_arn    = aws_cloudwatch_event_rule.ami_usage_events.arn
 }
 
-#tfsec:ignore:aws-dynamodb-table-customer-key
+resource "aws_kms_key" "mapping_table" {
+  description             = "Encrypts the Mapping DynamoDB table"
+  enable_key_rotation     = true
+  deletion_window_in_days = var.kms_key_deletion_window_in_days
+  policy                  = data.aws_iam_policy_document.mapping_table_kms_key_policy.json
+  tags = {
+    Environment = "development"
+  }
+}
+
+resource "aws_kms_alias" "mapping_table" {
+  name          = "alias/ami-mapping-table-${local.consumer_region}"
+  target_key_id = aws_kms_key.mapping_table.key_id
+}
+
 resource "aws_dynamodb_table" "ami_mapping_table" {
-  #checkov:skip=CKV_AWS_119:Amazon dynamodb table encrypted using AWS managed CMK
   name         = "Mapping"
   billing_mode = "PAY_PER_REQUEST"
   hash_key     = "id"
@@ -149,7 +164,8 @@ resource "aws_dynamodb_table" "ami_mapping_table" {
   tags = {
     Environment = "development"
   }
-  server_side_encryption  {
-    enabled = true
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.mapping_table.arn
   }
 }

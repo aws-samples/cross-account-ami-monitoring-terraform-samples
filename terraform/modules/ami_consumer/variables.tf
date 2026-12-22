@@ -6,7 +6,7 @@ variable "iam_policy_arn" {
 
 variable "lambda_runtime" {
   type        = string
-  default     = "python3.9"
+  default     = "python3.13"
   description = "AWS Lambda function execution runtime"
 }
 
@@ -34,6 +34,7 @@ variable "configuration_inputs" {
   type = object({
     ami_share_ddb_table      = string
     external_assume_role_arn = string
+    external_id              = string
   })
   description = "Configuration inputs required from AMI creator account"
 }
@@ -42,4 +43,16 @@ variable "ami_creator_account" {
   description = "If AMI is getting consumed in the same AWS account as AMI creator account"
   type        = bool
   default     = false
+}
+
+variable "ami_usage_role_name_prefix" {
+  type        = string
+  description = "Name prefix of the AMI usage Lambda execution role. The external DynamoDB role in the creator account trusts only roles with this prefix."
+  default     = "ami-usage-lambda-role"
+}
+
+variable "kms_key_deletion_window_in_days" {
+  type        = number
+  description = "Waiting period before the KMS key is deleted after it is scheduled for deletion"
+  default     = 30
 }

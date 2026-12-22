@@ -6,7 +6,7 @@ variable "iam_policy_arn" {
 
 variable "lambda_runtime" {
   type        = string
-  default     = "python3.9"
+  default     = "python3.13"
   description = "AWS Lambda function execution runtime"
 }
 
@@ -48,3 +48,15 @@ variable "consumer" {
   default     = false
 }
 
+
+variable "ami_usage_role_name_prefix" {
+  type        = string
+  description = "Name prefix of the AMI usage Lambda execution role created by the ami_consumer module. Must match the role name in the ami_consumer module."
+  default     = "ami-usage-lambda-role"
+}
+
+variable "kms_key_deletion_window_in_days" {
+  type        = number
+  description = "Waiting period before the KMS key is deleted after it is scheduled for deletion"
+  default     = 30
+}

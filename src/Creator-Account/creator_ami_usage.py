@@ -8,21 +8,33 @@ sts_client = boto3.client('sts')
 EXTERNAL_ROLE_ARN = os.environ['EXTERNAL_ROLE_ARN']
 AMI_TABLE_NAME = os.environ['AMI_TABLE_NAME']
 MAPPING_TABLE_NAME = os.environ['MAPPING_TABLE_NAME']
-EXTERNAL_ROLE_SESSION_NAME = 'test-dynamodb-session'
-sts_session = sts_client.assume_role(RoleArn=EXTERNAL_ROLE_ARN, RoleSessionName=EXTERNAL_ROLE_SESSION_NAME)
+EXTERNAL_ROLE_SESSION_NAME = 'ami-usage-dynamodb-session'
+EXTERNAL_ID = os.environ['EXTERNAL_ID']
 region = os.environ['AWS_REGION']
 ec2_client = boto3.client('ec2',region_name=region)
-KEY_ID = sts_session['Credentials']['AccessKeyId']
-ACCESS_KEY = sts_session['Credentials']['SecretAccessKey']
-TOKEN = sts_session['Credentials']['SessionToken']
 
-dynamodb = boto3.resource('dynamodb',
-                            region_name=region,
-                            aws_access_key_id=KEY_ID,
-                            aws_secret_access_key=ACCESS_KEY,
-                            aws_session_token=TOKEN)
 
-ami_table = dynamodb.Table(AMI_TABLE_NAME)
+def get_ami_table():
+    """Return the AmiShare table in the creator account, using fresh credentials.
+
+    The role is assumed on every invocation because temporary credentials
+    expire, and a warm Lambda execution environment can outlive them.
+    """
+    sts_session = sts_client.assume_role(
+        RoleArn=EXTERNAL_ROLE_ARN,
+        RoleSessionName=EXTERNAL_ROLE_SESSION_NAME,
+        ExternalId=EXTERNAL_ID
+    )
+    credentials = sts_session['Credentials']
+    dynamodb = boto3.resource('dynamodb',
+                              region_name=region,
+                              aws_access_key_id=credentials['AccessKeyId'],
+                              aws_secret_access_key=credentials['SecretAccessKey'],
+                              aws_session_token=credentials['SessionToken'])
+    return dynamodb.Table(AMI_TABLE_NAME)
+
+
+ami_table = None
 
 dynamodb_current = boto3.resource('dynamodb',region_name=region)
 mapping_table = dynamodb_current.Table(MAPPING_TABLE_NAME)
@@ -164,8 +176,7 @@ def used_in_run_instance(event,account_id):
             update_mapping(instance_id,image_id)
             record = get_data_from_dynamodb(image_id,account_id)
             if not(record):
-                insert_dynamodb(image_id,account_id)
-                update_new_entry_in_dynamodb_(record,image_id,account_id,'instance',instance_id)
+                insert_dynamodb(image_id,account_id,'instance',instance_id)
             else:
                 update_new_entry_in_dynamodb_(record,image_id,account_id,'instance',instance_id)
 
@@ -266,6 +277,8 @@ def remove_from_run_instance(event,account_id):
 
 
 def lambda_handler(event, context):
+    global ami_table
+    ami_table = get_ami_table()
     global aws_account_id
     aws_account_id = context.invoked_function_arn.split(":")[4]
     event = event['detail']
